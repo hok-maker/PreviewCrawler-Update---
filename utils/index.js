@@ -4,59 +4,12 @@
  */
 
 // ---------------------- 导入模块 ----------------------
-const {
-    botEvents,           // 机器人事件发射器
-    setBotStartTime,     // 设置机器人启动时间
-    getBotStartTime      // 获取机器人启动时间
-} = require('./botEvents');
 
-const {
-    errorHandler,                  // errorHandler函数
-    handleMongoConnectionError,    // 处理 MongoDB 连接错误
-    handleTimeoutError,            // 处理 TimeoutError 的函数
-    handleQueryTooOldError,        // query is too old 错误
-    handleDatabaseConnectionError, // 数据库连接错误
-    handleUserBlockedBotError,     // 用户阻止机器人
-    handleUnmodifiedMessageError,  // 消息未修改
-    handleHtmlParseError,          // 处理HTML解析错误
-    handleUndefinedErrors          // 处理未定义的所有其他错误
-} = require('./errorUtils');
-
-const {
-    saveLogToLogMessage     // 保存日志到数据库
-} = require('./logUtils');
-
-const {
-    deleteMessage,      // 删除消息
-    sendMessage,        // 发送消息
-} = require('./messageUtils/ctxHandlers');
-    
+const AvatarStorage = require('./LocalStorage');  // 头像存储工具
 
 // ---------------------- 导出模块 ----------------------
 module.exports = {
-    // Bot 事件相关工具
-    botEvents,           // 机器人事件发射器
-    setBotStartTime,     // 设置机器人启动时间
-    getBotStartTime,     // 获取机器人启动时间
-
-    // 错误处理工具
-    errorHandler,                  // errorHandler函数
-    handleMongoConnectionError,    // 处理 MongoDB 连接错误
-    handleTimeoutError,            // 处理 TimeoutError 的函数
-    handleQueryTooOldError,        // query is too old 错误
-    handleDatabaseConnectionError, // 数据库连接错误
-    handleUserBlockedBotError,     // 用户阻止机器人
-    handleUnmodifiedMessageError,  // 消息未修改
-    handleHtmlParseError,          // 处理HTML解析错误
-    handleUndefinedErrors,         // 处理未定义的所有其他错误
-
-    // 日志工具
-    saveLogToLogMessage,    // 保存日志到数据库
-
-    // CTX 消息处理工具
-    deleteMessage,      // 删除消息
-    sendMessage,        // 发送消息
-
+    AvatarStorage,      // 头像存储工具
 };
 
 /**

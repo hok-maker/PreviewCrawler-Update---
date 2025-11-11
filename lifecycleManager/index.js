@@ -1,16 +1,12 @@
-const { restartBot } = require('./restartBot');
-const { 
-    stopBot,
-    stopAllBots
-} = require('./stopBot');
-const { startBot } = require('./startBot');
-const { startServer } = require('./Express');
+/**
+ * lifecycleManager 模块导出
+ * 主要导出 MTProtoManager 用于多账号管理
+ */
 
+const { MTProtoManager, MTProtoAccount, Api } = require('./MTProto');
 
 module.exports = {
-    restartBot,
-    stopBot,
-    stopAllBots,
-    startBot,
-    startServer
+    MTProtoManager,
+    MTProtoAccount,
+    Api
 }   

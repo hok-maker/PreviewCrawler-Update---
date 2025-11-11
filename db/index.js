@@ -16,6 +16,7 @@ const pointsDB = require('./db2_points');
 const FedDB = require('./db3_federation'); // 从云端db3_federation切换到本地03_DB_Fed
 const echoBotDB = require('./db5_echoBot');
 const userActivityStatsDB = require('./db4_userActivityStats');
+const crawlerDB = require('./db6_crawler'); // 爬虫数据库
 
 // 统一导出，保持原有接口
 module.exports = {
@@ -25,10 +26,14 @@ module.exports = {
   db3: FedDB.db3,                      // 联盟设置数据库的集合引用（现在指向本地数据库）
   dbEchoBot: echoBotDB.dbEchoBot,      // 回声机器人数据库的集合引用
   db4: userActivityStatsDB.db4,        // 用户活跃度统计数据库的集合引用
+  db6_crawler: null,                   // 爬虫数据库（动态初始化）
 
   // 数据库客户端（用于事务）
   client3: FedDB.client3,              // 联盟设置数据库的客户端（现在指向本地数据库）
   client4: userActivityStatsDB.client4, // 用户活跃度统计数据库的客户端（现在指向本地数据库）
+  
+  // 爬虫数据库初始化函数
+  initCrawlerDB: crawlerDB,            // 爬虫数据库初始化函数
   
   // 数据库连接函数
   connectDB: scheduleDB.connectDB,            // 课表数据库的连接函数
