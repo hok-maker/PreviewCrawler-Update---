@@ -1,14 +1,29 @@
 /**
- * PreviewCrawler_Update - PM2 配置文件
+ * PreviewCrawler_Update - PM2 统一配置文件
  * 
- * ⭐ 定期更新器：专门处理已有数据的频道更新
- * - 只处理 hasData = true 的频道
+ * ⭐ 核心原理：一份代码 + 多个 Worker 实例
+ * - 同一份 bot.js 代码
+ * - 通过环境变量 WORKER_INDEX 和 TOTAL_WORKERS 实现数据分片
+ * - 只处理 hasData = true 的频道（已有数据的频道）
  * - 按订阅数分级更新（热门/中等/小型）
- * - 支持多实例水平扩展
  * 
- * 使用方法：
- * 1. 单实例：pm2 start ecosystem.config.js
- * 2. 多实例：取消注释下面的 Worker 2, 3...
+ * 🚀 当前配置：2个 Worker（推荐配置）
+ *    - Worker 1: 处理偶数索引的频道 (0, 2, 4, 6...)
+ *    - Worker 2: 处理奇数索引的频道 (1, 3, 5, 7...)
+ * 
+ * 📊 扩展到更多 Worker：
+ *    1. 取消注释 Worker 3-5
+ *    2. 修改所有 Worker 的 TOTAL_WORKERS 为相同的值（如 3、4、5）
+ *    3. 重启：pm2 restart all
+ * 
+ * 💡 使用命令：
+ *    pm2 start ecosystem.config.js              # 启动所有 Worker
+ *    pm2 restart all                            # 重启所有
+ *    pm2 logs                                   # 查看所有日志
+ *    pm2 logs preview-update-1                  # 查看 Worker 1
+ *    pm2 stop all                               # 停止所有
+ * 
+ * ⚠️  重要：所有 Worker 的 TOTAL_WORKERS 必须保持一致！
  */
 
 module.exports = {
@@ -41,31 +56,31 @@ module.exports = {
       listen_timeout: 10000,
     },
 
-    // ⭐ Worker 2（可选，多实例时启用）
-    // {
-    //   name: 'preview-update-2',
-    //   script: './bot.js',
-    //   cwd: __dirname,
-    //   instances: 1,
-    //   autorestart: true,
-    //   watch: false,
-    //   max_memory_restart: '256M',
-    //   env: {
-    //     NODE_ENV: 'production',
-    //     TAG: 'PreviewCrawler_Update_2',
-    //     CONCURRENT_REQUESTS: 3,
-    //     CHECK_INTERVAL_HOURS: 24,
-    //     CONTINUOUS_MODE: true,
-    //     WORKER_INDEX: 1,      // ⭐ 实例索引
-    //     TOTAL_WORKERS: 3      // ⭐ 总实例数
-    //   },
-    //   error_file: './logs/worker-2-error.log',
-    //   out_file: './logs/worker-2-out.log',
-    //   log_date_format: 'YYYY-MM-DD HH:mm:ss',
-    //   merge_logs: true,
-    //   wait_ready: true,
-    //   listen_timeout: 10000,
-    // },
+    // ⭐ Worker 2（启用，与Worker 1配合处理）
+    {
+      name: 'preview-update-2',
+      script: './bot.js',
+      cwd: __dirname,
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '256M',
+      env: {
+        NODE_ENV: 'production',
+        TAG: 'PreviewCrawler_Update_2',
+        CONCURRENT_REQUESTS: 3,
+        CHECK_INTERVAL_HOURS: 24,
+        CONTINUOUS_MODE: true,
+        WORKER_INDEX: 1,      // ⭐ 实例索引
+        TOTAL_WORKERS: 2      // ⭐ 总实例数（与 Worker 1 保持一致）
+      },
+      error_file: './logs/worker-2-error.log',
+      out_file: './logs/worker-2-out.log',
+      log_date_format: 'YYYY-MM-DD HH:mm:ss',
+      merge_logs: true,
+      wait_ready: true,
+      listen_timeout: 10000,
+    },
 
     // ⭐ Worker 3（可选，3实例模式）
     // {
