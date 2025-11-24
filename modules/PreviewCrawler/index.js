@@ -245,18 +245,22 @@ class PreviewCrawler {
     }
 
     /**
-     * ⭐ 计算权重
+     * ⭐ 计算权重（V3.0 - 增量调整版本）
+     * 
+     * 核心改进：基于当前权重进行增量调整，而不是全量重新计算
+     * 
      * 规则：
-     * 1. 基础权重 = 订阅人数
-     * 2. 订阅增长加分（正常增长）
-     * 3. 异常增长减分（可能是刷量）
-     * 4. 降权：关键词 > 非中文（基础权重和增长加分应用降权系数）
+     * 1. 读取当前权重值（保留管理员的手动修改）
+     * 2. 根据订阅数变化计算权重变化
+     * 3. 在当前权重基础上调整（增加或减少）
+     * 4. 降权系数只影响增量部分，不影响已有权重
      */
     async calculateWeight(channel, newMembers) {
         const oldMembers = channel.stats?.members || 0;
         const memberHistory = channel.stats?.memberHistory || [];
+        const currentWeight = channel.weight?.value || 0;  // ⭐ 读取当前权重
         
-        // ⭐ 降权检测（优先级：关键词 > 非中文）
+        // ⭐ 降权系数检测（只影响增量部分）
         let demoteFactor = 1.0;
         let demoted = false;
         let demoteReason = null;
@@ -279,14 +283,11 @@ class PreviewCrawler {
             }
         }
         
-        // 基础权重 = 订阅人数 × 降权系数
-        let baseWeight = newMembers * demoteFactor;
-        let weight = baseWeight;
-        
-        // 如果是首次记录，直接返回基础权重
-        if (oldMembers === 0 || memberHistory.length === 0) {
+        // ⭐ 如果是首次记录，使用全量计算（初始化权重）
+        if (oldMembers === 0 || memberHistory.length === 0 || currentWeight === 0) {
+            const baseWeight = newMembers * demoteFactor;
             return {
-                weight: Math.round(weight),
+                weight: Math.round(baseWeight),
                 baseWeight: Math.round(baseWeight),
                 growthBonus: 0,
                 abnormalPenalty: 0,
@@ -294,11 +295,13 @@ class PreviewCrawler {
                 changePercent: 0,
                 reason: demoted ? `首次记录（${demoteReason}）` : '首次记录',
                 demoted,
-                demoteReason
+                demoteReason,
+                isIncremental: false  // ⭐ 标记为全量计算
             };
         }
         
-        // 计算增长
+        // ⭐ V3.0 核心改进：增量计算
+        // 计算订阅数变化
         const change = newMembers - oldMembers;
         const changePercent = oldMembers > 0 ? (change / oldMembers * 100) : 0;
         
@@ -317,48 +320,61 @@ class PreviewCrawler {
             }
         }
         
+        // ⭐ V3.0 核心改进：计算权重变化（增量）
+        let weightChange = 0;
         let growthBonus = 0;
         let abnormalPenalty = 0;
-        let reason = '正常';
+        let reason = '无变化';
         
-        // 增长加分
-        if (change > 0) {
-            // 正常增长：加分（⭐ 应用降权系数）
-            growthBonus = Math.min(change * 0.1, newMembers * 0.1) * demoteFactor; // 最多加10%，应用降权系数
+        if (change === 0) {
+            // 订阅数无变化，权重不变
+            reason = '订阅无变化';
+        } else if (change > 0) {
+            // ⭐ 订阅增长 -> 权重增加
+            // 正常增长奖励：增长数的10%（应用降权系数）
+            growthBonus = Math.min(change * 0.1, change * 0.1) * demoteFactor;
             
             // 异常增长检测
             const isAbnormal = this.detectAbnormalGrowth(change, changePercent, avgDailyGrowth, avgGrowthPercent);
             
             if (isAbnormal.isAbnormal) {
-                // 异常增长：减少权重
-                abnormalPenalty = change * 0.5; // 扣除50%的增长
+                // ⭐ 异常增长：大幅扣分（防止刷量）
+                abnormalPenalty = change * 0.5;  // 扣除50%的增长量
+                weightChange = growthBonus - abnormalPenalty;  // 增量 = 奖励 - 惩罚
                 reason = demoted 
                     ? `异常增长: ${isAbnormal.reason}（${demoteReason}）`
                     : `异常增长: ${isAbnormal.reason}`;
             } else {
+                // ⭐ 正常增长：权重增加
+                weightChange = growthBonus;
                 reason = demoted ? `正常增长（${demoteReason}）` : '正常增长';
             }
         } else if (change < 0) {
-            // 订阅减少：小幅减分
-            abnormalPenalty = Math.abs(change) * 0.2; // 减少20%
+            // ⭐ 订阅下降 -> 权重减少
+            // 扣除减少数的20%
+            abnormalPenalty = Math.abs(change) * 0.2;
+            weightChange = -abnormalPenalty;  // 负数，权重减少
             reason = demoted ? `订阅下降（${demoteReason}）` : '订阅下降';
         }
         
-        // 最终权重
-        weight = weight + growthBonus - abnormalPenalty;
+        // ⭐ V3.0 核心：在当前权重基础上调整
+        const newWeight = currentWeight + weightChange;
+        
         // ⭐ V2.4 更新：允许负权重（用于标记严重问题频道）
-        // weight = Math.max(0, weight); // 已移除：不再限制为非负数
+        // 不再限制为非负数
         
         return {
-            weight: Math.round(weight),
-            baseWeight: Math.round(baseWeight),
-            growthBonus: Math.round(growthBonus),
-            abnormalPenalty: Math.round(abnormalPenalty),
-            change,
+            weight: Math.round(newWeight),              // ⭐ 新权重 = 当前权重 + 变化
+            baseWeight: Math.round(currentWeight),      // ⭐ 基础权重改为当前权重
+            growthBonus: Math.round(growthBonus),       // 增长奖励
+            abnormalPenalty: Math.round(abnormalPenalty), // 异常惩罚
+            weightChange: Math.round(weightChange),     // ⭐ 新增：权重变化量
+            change,                                     // 订阅数变化
             changePercent: parseFloat(changePercent.toFixed(2)),
             reason,
             demoted,
-            demoteReason
+            demoteReason,
+            isIncremental: true  // ⭐ 标记为增量计算
         };
     }
 
@@ -555,11 +571,13 @@ class PreviewCrawler {
             'stats.growth.isGrowing': growthStats.isGrowing,
             'stats.growth.lastCalculated': new Date(),
             
-            // ⭐ 更新权重
-            'weight.value': weightCalc.weight,
-            'weight.baseWeight': weightCalc.baseWeight,
-            'weight.growthBonus': weightCalc.growthBonus,
-            'weight.abnormalPenalty': weightCalc.abnormalPenalty,
+            // ⭐ 更新权重（V3.0 增量调整）
+            'weight.value': weightCalc.weight,                      // 新权重值
+            'weight.baseWeight': weightCalc.baseWeight,             // 当前权重（调整前）
+            'weight.growthBonus': weightCalc.growthBonus,           // 增长奖励
+            'weight.abnormalPenalty': weightCalc.abnormalPenalty,   // 异常惩罚
+            'weight.weightChange': weightCalc.weightChange || 0,    // ⭐ V3.0：权重变化量
+            'weight.isIncremental': weightCalc.isIncremental || false, // ⭐ V3.0：是否增量计算
             'weight.lastCalculated': new Date(),
             'weight.calculationReason': weightCalc.reason,
             
@@ -586,8 +604,9 @@ class PreviewCrawler {
                     members: newMembers,
                     change: change,
                     changePercent: oldMembers > 0 ? parseFloat((change / oldMembers * 100).toFixed(2)) : 0,
-                    // ⭐ 记录权重变化
-                    weight: weightCalc.weight,
+                    // ⭐ V3.0：记录权重变化（增量）
+                    weight: weightCalc.weight,              // 新权重值
+                    weightChange: weightCalc.weightChange || 0, // ⭐ 权重变化量
                     weightReason: weightCalc.reason
                 }],
                 $slice: -30  // 只保留最近30天
@@ -629,8 +648,12 @@ class PreviewCrawler {
             
             let weightInfo = '';
             if (weightCalc) {
-                const changeSign = weightCalc.change > 0 ? '+' : '';
-                weightInfo = ` | 权重: ${weightCalc.weight.toLocaleString()} (${changeSign}${weightCalc.change})`;
+                // ⭐ V3.0：显示权重变化而不是订阅变化
+                const weightChange = weightCalc.weightChange || 0;
+                const weightSign = weightChange > 0 ? '+' : '';
+                const memberSign = weightCalc.change > 0 ? '+' : '';
+                weightInfo = ` | 权重: ${weightCalc.weight.toLocaleString()} (${weightSign}${weightChange})`;
+                weightInfo += ` | 订阅: ${memberSign}${weightCalc.change}`;
             }
             
             // ⭐ 新增：增长趋势信息

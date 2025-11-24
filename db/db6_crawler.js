@@ -33,9 +33,9 @@ async function connectDB6() {
     console.log("成功连接到 爬虫数据库");
 
     db6.channels = client6.db(DB_NAME_CRAWLER).collection("channels");   // 频道集合
-    db6.entities = client6.db(DB_NAME_CRAWLER).collection("entities");   // 实体缓存（新增）
     db6.accounts = client6.db(DB_NAME_CRAWLER).collection("accounts");   // 账号集合
-    db6.crawlLogs = client6.db(DB_NAME_CRAWLER).collection("crawl_logs"); // 爬取日志（新增）
+    db6.crawlLogs = client6.db(DB_NAME_CRAWLER).collection("crawl_logs"); // 爬取日志
+    db6.searchKeywords = client6.db(DB_NAME_CRAWLER).collection("searchKeywords"); // 搜索关键词集合
     
     // 设置数据库级别的 Change Stream 监听器
     crawlerChangeStream = client6.db(DB_NAME_CRAWLER).watch();
